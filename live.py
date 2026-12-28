@@ -69,6 +69,19 @@ def ema(values, n):
     return e
 
 
+def stale_quote(closes):
+    """True when the last four 5m closes are identical: a frozen or
+    holiday-halted feed, not a tradeable dip. Entries are skipped on
+    a stale quote; exits still run so open risk can flatten."""
+    return len(closes) >= 4 and len(set(closes[-4:])) == 1
+
+
+def error_backoff(consecutive_errors):
+    """Poll delay after failures: 5m base, doubling per consecutive
+    error, capped at 30m, so a Yahoo/API outage is not hammered."""
+    return min(300 * 2 ** max(consecutive_errors - 1, 0), 1800)
+
+
 def load_state():
     return json.loads(STATE.read_text()) if STATE.exists() else {"n": 0, "last": {}, "fills": 0}
 
@@ -108,6 +121,7 @@ def market_open(now):
 
 def main():
     state = load_state()
+    consecutive_errors = 0
     while datetime.now(timezone.utc) < DEADLINE:
         now = datetime.now(timezone.utc)
         try:
@@ -132,6 +146,9 @@ def main():
                             continue
                 if flatten or not market_open(now) or total + TRANCHE > MAX_TOTAL:
                     continue
+                if stale_quote(closes):
+                    print(now.isoformat(), "stale quote, skip entry", symbol, flush=True)
+                    continue
                 if now.timestamp() - state["last"].get(symbol, 0) < 1800:
                     continue
                 day_ret = price / closes[0] - 1
@@ -150,9 +167,11 @@ def main():
                 place(state, "AUD-USD.MASSIVE_FX", "buy", 600.0); time.sleep(20)
                 place(state, "AUD-USD.MASSIVE_FX", "sell", 600.0)
             print(now.isoformat(), "exposure", round(total), "fills", len(filled), flush=True)
+            consecutive_errors = 0
         except Exception as exc:
-            print("error", repr(exc), flush=True)
-        time.sleep(300)
+            consecutive_errors += 1
+            print("error", repr(exc), "backoff", error_backoff(consecutive_errors), flush=True)
+        time.sleep(error_backoff(consecutive_errors) if consecutive_errors else 300)
     print("race done", flush=True)
     return 0
 
