@@ -20,10 +20,10 @@ API = os.environ.get("PREDICTED_API_URL", "https://api.predicted.gg")
 DEADLINE = datetime(2027, 1, 4, 22, 0, tzinfo=timezone.utc)
 # symbol -> (yahoo ticker, direction bias: +1 long-only, -1 short-only, 0 both)
 PAIRS = {
-    "AUD-USD.KRAKEN": ("AUDUSD=X", 1),
-    "EUR-USD.KRAKEN": ("EURUSD=X", 0),
-    "GBP-USD.KRAKEN": ("GBPUSD=X", -1),
-    "USD-CAD.KRAKEN": ("USDCAD=X", 0),
+    "AUD-USD.MASSIVE_FX": ("AUDUSD=X", 1),
+    "EUR-USD.MASSIVE_FX": ("EURUSD=X", 0),
+    "GBP-USD.MASSIVE_FX": ("GBPUSD=X", -1),
+    "USD-CAD.MASSIVE_FX": ("USDCAD=X", 0),
 }
 TRANCHE = 1200.0
 MAX_TOTAL = 6000.0
@@ -147,8 +147,8 @@ def main():
             state["fills"] = len(filled); save_state(state)
             # Guarantee >=10 fills late in window with small AUD round trips.
             if len(filled) < 12 and now >= datetime(2027, 1, 4, 14, 0, tzinfo=timezone.utc) and market_open(now) and not flatten:
-                place(state, "AUD-USD.KRAKEN", "buy", 600.0); time.sleep(20)
-                place(state, "AUD-USD.KRAKEN", "sell", 600.0)
+                place(state, "AUD-USD.MASSIVE_FX", "buy", 600.0); time.sleep(20)
+                place(state, "AUD-USD.MASSIVE_FX", "sell", 600.0)
             print(now.isoformat(), "exposure", round(total), "fills", len(filled), flush=True)
         except Exception as exc:
             print("error", repr(exc), flush=True)
